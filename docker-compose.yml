@@ -1,3 +1,5 @@
+version: '3.8'
+
 services:
   web:
     build: .
@@ -8,14 +10,16 @@ services:
     volumes:
       - .:/app
     ports:
-      - "8001:8000"  # Доступ к мониторингу будет по адресу http://localhost:8001
+      - "8001:8000"
     environment:
       - DATABASE_URL=postgres://monitor_user:monitor_password@db:5432/monitor_db
       - REDIS_URL=redis://redis:6379/0
       - SECRET_KEY=monitoring-super-secret-key-98765
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
 
   db:
     image: postgres:16-alpine
@@ -23,18 +27,23 @@ services:
       - POSTGRES_DB=monitor_db
       - POSTGRES_USER=monitor_user
       - POSTGRES_PASSWORD=monitor_password
-    volumes:
-      - monitor_postgres_data:/var/lib/postgresql/data
     ports:
       - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monitor_user -d monitor_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   redis:
     image: redis:7-alpine
     ports:
       - "6380:6379"
     volumes:
-      - monitor_redis_data:/data
+      - redis_data:/data
 
 volumes:
-  monitor_postgres_data:
-  monitor_redis_data:
+  postgres_data:
+  redis_data:
